@@ -11,7 +11,7 @@ services:
 
   desktop:
     # Built from desktop/ in this repo. scripts/pin-desktop-image updates the digest.
-    image: ghcr.io/vyrmy/umbrel-desktop:main@sha256:0a7066ba4615358a6eb4a3adba177f5956ee66579b5b9205ad85cb9ddcc0aa5a
+    image: ghcr.io/vyrmy/umbrel-desktop:main@sha256:47ff10fe0c5f383d67bf1646b5931436b128be69e171d888e321eb6cbf922beb
     restart: on-failure
     environment:
       PUID: "1000"
