@@ -2,13 +2,20 @@
 # the autostart entry, wrapped-whatsapp and links opened from Signal (ARCHITECTURE.md, decision 18).
 # A slot that sets EGRESS_PROXY sends everything through its egress proxy, except the home
 # domain, which goes straight to Traefik's address on the slot's private network, so Chromium
-# does no DNS of its own. Without EGRESS_PROXY nothing changes. "$@" is extended rather than
+# does no DNS of its own. Hosts in EGRESS_DIRECT_EXCEPT are hosted elsewhere (Cloudflare
+# Workers, for example), so they go through the proxy like any public site; egress-pac-url
+# writes that routing. Without EGRESS_PROXY nothing changes. "$@" is extended rather than
 # CHROMIUM_FLAGS because the launcher expands that unquoted, and the resolver rule has spaces.
 if [ -n "$EGRESS_PROXY" ]; then
-  set -- "$@" "--proxy-server=$EGRESS_PROXY"
-  if [ -n "$EGRESS_DIRECT_DOMAIN" ] && [ -n "$EGRESS_DIRECT_HOST" ]; then
-    set -- "$@" \
-      "--proxy-bypass-list=$EGRESS_DIRECT_DOMAIN;*.$EGRESS_DIRECT_DOMAIN" \
-      "--host-resolver-rules=MAP *.$EGRESS_DIRECT_DOMAIN $EGRESS_DIRECT_HOST, MAP $EGRESS_DIRECT_DOMAIN $EGRESS_DIRECT_HOST"
+  if [ -n "$EGRESS_DIRECT_DOMAIN" ] && [ -n "$EGRESS_DIRECT_HOST" ] \
+    && egress_pac=$(/usr/local/bin/egress-pac-url); then
+    egress_rules="MAP *.$EGRESS_DIRECT_DOMAIN $EGRESS_DIRECT_HOST, MAP $EGRESS_DIRECT_DOMAIN $EGRESS_DIRECT_HOST"
+    for egress_host in ${EGRESS_DIRECT_EXCEPT:-}; do
+      egress_rules="$egress_rules, EXCLUDE $egress_host"
+    done
+    set -- "$@" "--proxy-pac-url=$egress_pac" "--host-resolver-rules=$egress_rules"
+    unset egress_pac egress_rules egress_host
+  else
+    set -- "$@" "--proxy-server=$EGRESS_PROXY"
   fi
 fi

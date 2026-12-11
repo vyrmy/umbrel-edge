@@ -40,6 +40,11 @@ repo: https://github.com/vyrmy/umbrel-edge
 support: https://github.com/vyrmy/umbrel-edge/issues
 gallery: []
 releaseNotes: >-
+  Sites on bebitwise.dev that are hosted outside your Umbrel can now open
+  from the desktop. List them in data/egress.env in this app's folder, as
+  EGRESS_DIRECT_EXCEPT=<names separated by spaces>, then restart the app.
+
+
   Fixes the desktop having no internet: its proxy refused every site on
   Umbrels with IPv6.
 
