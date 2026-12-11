@@ -43,6 +43,9 @@ services:
       EGRESS_PROXY: http://10.31.2.3:3128
       EGRESS_DIRECT_DOMAIN: bebitwise.dev
       EGRESS_DIRECT_HOST: 10.31.2.2
+      # Names on the home domain that are not on the Umbrel, space-separated. They go
+      # through the egress proxy like any public site. Staging is on Cloudflare Workers.
+      EGRESS_DIRECT_EXCEPT: staging.bebitwise.dev
     volumes:
       - ${APP_DATA_DIR}/data/config:/config
     shm_size: "1gb"

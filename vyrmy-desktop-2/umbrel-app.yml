@@ -40,6 +40,11 @@ repo: https://github.com/vyrmy/umbrel-edge
 support: https://github.com/vyrmy/umbrel-edge/issues
 gallery: []
 releaseNotes: >-
+  The desktop now opens staging.bebitwise.dev. That site runs on
+  Cloudflare, not on your Umbrel, so the desktop reaches it through its
+  internet filter like any other site.
+
+
   Fixes the desktop having no internet: its proxy refused every site on
   Umbrels with IPv6.
 

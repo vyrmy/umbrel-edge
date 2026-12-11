@@ -1,0 +1,38 @@
+#!/bin/sh
+
+# Prints the data: URL of the desktop's proxy auto-config script (ARCHITECTURE.md, decision 18),
+# for /etc/chromium.d/90-egress and /custom-cont-init.d/10-egress-policy alike:
+#   - each host in EGRESS_DIRECT_EXCEPT (space-separated) goes through EGRESS_PROXY,
+#   - EGRESS_DIRECT_DOMAIN and *.EGRESS_DIRECT_DOMAIN go direct, which 90-egress maps to Traefik,
+#   - everything else goes through EGRESS_PROXY.
+# A bypass list cannot carve one host out of *.DOMAIN; a PAC script can. The script uses no
+# DNS functions, so Chromium still does no DNS of its own. Exits 1, printing nothing, on any
+# value with characters a hostname or host:port cannot have, since they land in JavaScript.
+set -eu
+
+proxy=${EGRESS_PROXY:-}
+proxy=${proxy#*://}
+proxy=${proxy%/}
+domain=$(printf %s "${EGRESS_DIRECT_DOMAIN:-}" | tr '[:upper:]' '[:lower:]')
+except=$(printf %s "${EGRESS_DIRECT_EXCEPT:-}" | tr '[:upper:]' '[:lower:]')
+
+refuse() {
+  echo "egress-pac-url: $1 is empty or has unexpected characters" >&2
+  exit 1
+}
+case $proxy in '' | *[!A-Za-z0-9.:-]*) refuse EGRESS_PROXY ;; esac
+case $domain in '' | *[!a-z0-9.-]*) refuse EGRESS_DIRECT_DOMAIN ;; esac
+
+rules=""
+for host in $except; do
+  case $host in *[!a-z0-9.-]*) refuse EGRESS_DIRECT_EXCEPT ;; esac
+  rules="$rules  if (host == \"$host\") return \"PROXY $proxy\";
+"
+done
+
+pac="function FindProxyForURL(url, host) {
+$rules  if (host == \"$domain\" || dnsDomainIs(host, \".$domain\")) return \"DIRECT\";
+  return \"PROXY $proxy\";
+}
+"
+printf 'data:application/x-ns-proxy-autoconfig;base64,%s\n' "$(printf %s "$pac" | base64 -w0)"
