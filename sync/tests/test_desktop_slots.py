@@ -56,11 +56,11 @@ def test_addresses_agree_within_the_slot(path: Path) -> None:
 
 
 @pytest.mark.parametrize("path", SLOTS, ids=lambda p: p.parent.name)
-def test_direct_exceptions_are_names_on_the_home_domain(path: Path) -> None:
-    # An exception outside the domain would do nothing, so it is most likely a typo.
-    env = _compose(path)["services"]["desktop"]["environment"]
-    for host in env.get("EGRESS_DIRECT_EXCEPT", "").split():
-        assert host.endswith("." + env["EGRESS_DIRECT_DOMAIN"]), host
+def test_direct_exceptions_come_from_the_data_folder(path: Path) -> None:
+    # The names stay on the Umbrel, out of this public repo, and the file is optional.
+    desktop = _compose(path)["services"]["desktop"]
+    assert "EGRESS_DIRECT_EXCEPT" not in desktop["environment"]
+    assert desktop["env_file"] == [{"path": "${APP_DATA_DIR}/data/egress.env", "required": False}]
 
 
 PAC_URL = ROOT / "desktop" / "root" / "usr" / "local" / "bin" / "egress-pac-url"
@@ -79,17 +79,17 @@ def _pac(**env: str) -> subprocess.CompletedProcess[str]:
 def test_pac_sends_exceptions_through_the_proxy_before_the_home_domain() -> None:
     done = _pac(
         EGRESS_PROXY="http://10.31.1.3:3128",
-        EGRESS_DIRECT_DOMAIN="Bebitwise.dev",
-        EGRESS_DIRECT_EXCEPT="staging.bebitwise.dev  Preview.bebitwise.dev",
+        EGRESS_DIRECT_DOMAIN="Example.test",
+        EGRESS_DIRECT_EXCEPT="staging.example.test  Preview.example.test",
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith(PAC_PREFIX)
     script = base64.b64decode(done.stdout.strip().removeprefix(PAC_PREFIX)).decode()
     assert script == (
         "function FindProxyForURL(url, host) {\n"
-        '  if (host == "staging.bebitwise.dev") return "PROXY 10.31.1.3:3128";\n'
-        '  if (host == "preview.bebitwise.dev") return "PROXY 10.31.1.3:3128";\n'
-        '  if (host == "bebitwise.dev" || dnsDomainIs(host, ".bebitwise.dev")) return "DIRECT";\n'
+        '  if (host == "staging.example.test") return "PROXY 10.31.1.3:3128";\n'
+        '  if (host == "preview.example.test") return "PROXY 10.31.1.3:3128";\n'
+        '  if (host == "example.test" || dnsDomainIs(host, ".example.test")) return "DIRECT";\n'
         '  return "PROXY 10.31.1.3:3128";\n'
         "}\n"
     )
@@ -105,7 +105,7 @@ def test_pac_sends_exceptions_through_the_proxy_before_the_home_domain() -> None
         {
             "EGRESS_PROXY": "http://10.31.1.3:3128",
             "EGRESS_DIRECT_DOMAIN": "bebitwise.dev",
-            "EGRESS_DIRECT_EXCEPT": 'staging.bebitwise.dev") return "DIRECT',
+            "EGRESS_DIRECT_EXCEPT": 'staging.example.test") return "DIRECT',
         },
     ],
 )

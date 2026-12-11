@@ -40,9 +40,9 @@ repo: https://github.com/vyrmy/umbrel-edge
 support: https://github.com/vyrmy/umbrel-edge/issues
 gallery: []
 releaseNotes: >-
-  The desktop now opens staging.bebitwise.dev. That site runs on
-  Cloudflare, not on your Umbrel, so the desktop reaches it through its
-  internet filter like any other site.
+  Sites on bebitwise.dev that are hosted outside your Umbrel can now open
+  from the desktop. List them in data/egress.env in this app's folder, as
+  EGRESS_DIRECT_EXCEPT=<names separated by spaces>, then restart the app.
 
 
   Fixes the desktop having no internet: its proxy refused every site on
