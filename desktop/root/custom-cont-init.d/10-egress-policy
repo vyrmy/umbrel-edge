@@ -1,31 +1,36 @@
 #!/usr/bin/with-contenv bash
 
 # Locks Chromium's proxy setting with a managed policy, so it cannot be turned off in
-# chrome://settings (ARCHITECTURE.md, decision 18). The policy cannot map hostnames, so
-# /etc/chromium.d/90-egress still adds the resolver rule. Runs as root at every start.
+# chrome://settings (ARCHITECTURE.md, decision 18). With a home domain the policy is the PAC
+# script from egress-pac-url, mandatory, so a script that fails to load never means direct.
+# The policy cannot map hostnames, so /etc/chromium.d/90-egress still adds the resolver rule.
+# Runs as root at every start.
 POLICY=/etc/chromium/policies/managed/egress.json
 
 # Cleared first, so a refused value never leaves an earlier policy in force.
 rm -f "$POLICY"
 [ -z "$EGRESS_PROXY" ] && exit 0
 
-# The values land in JSON, so refuse anything but URL and host characters.
-SAFE='^[A-Za-z0-9.:/-]*$'
-if [[ ! "$EGRESS_PROXY" =~ $SAFE || ! "${EGRESS_DIRECT_DOMAIN:-}" =~ $SAFE ]]; then
-  echo "egress-policy: EGRESS_PROXY or EGRESS_DIRECT_DOMAIN has unexpected characters; no policy written" >&2
-  exit 1
+if [ -n "${EGRESS_DIRECT_DOMAIN:-}" ]; then
+  # egress-pac-url refuses unexpected characters; its output is base64 behind a fixed prefix.
+  pac=$(/usr/local/bin/egress-pac-url) || {
+    echo "egress-policy: egress-pac-url refused the egress settings; no policy written" >&2
+    exit 1
+  }
+  settings="\"ProxyMode\": \"pac_script\", \"ProxyPacUrl\": \"$pac\", \"ProxyPacMandatory\": true"
+else
+  # The value lands in JSON, so refuse anything but URL and host characters.
+  if [[ ! "$EGRESS_PROXY" =~ ^[A-Za-z0-9.:/-]*$ ]]; then
+    echo "egress-policy: EGRESS_PROXY has unexpected characters; no policy written" >&2
+    exit 1
+  fi
+  settings="\"ProxyMode\": \"fixed_servers\", \"ProxyServer\": \"$EGRESS_PROXY\""
 fi
 
-bypass=""
-[ -n "${EGRESS_DIRECT_DOMAIN:-}" ] && bypass="$EGRESS_DIRECT_DOMAIN;*.$EGRESS_DIRECT_DOMAIN"
 mkdir -p "$(dirname "$POLICY")"
 cat > "$POLICY" <<JSON
 {
-  "ProxySettings": {
-    "ProxyMode": "fixed_servers",
-    "ProxyServer": "$EGRESS_PROXY",
-    "ProxyBypassList": "$bypass"
-  }
+  "ProxySettings": { $settings }
 }
 JSON
 chmod 0644 "$POLICY"
